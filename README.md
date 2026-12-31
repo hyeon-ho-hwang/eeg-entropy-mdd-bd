@@ -29,6 +29,7 @@ Run the statistical check from the project root.
 addpath(genpath(fullfile(pwd,'matlab')))
 test_entropy_statistics()
 test_entropy_provenance()
+test_entropy_alignment()
 ```
 
 For authorized analyses, initialize EEGLAB and switch to a fresh private directory after setting the path. Provide a verified 62-channel montage in `resources/channel_locations_62ch.ced` and eyes-open 1 kHz Curry recordings in `data/raw_eeg/MDD`, `data/raw_eeg/ConvertedBD` and `data/raw_eeg/DiagnosedBD`. In `data/features/participants.xlsx` supply one row per participant. `ID` is the unique basename without extension. `Group` is 0 for stable MDD, 1 for converted BD II or 2 for diagnosed BD. `BDI` is the baseline score.
@@ -51,12 +52,14 @@ segment_sensitivity()
 
 ## Classification
 
-The reduced synthetic example calls the production RBF-SVM pipeline with ANOVA selection and SMOTE. For the study settings, replace `../private` with the restricted analysis path. The full run is computationally expensive.
+The reduced synthetic example calls the production RBF-SVM pipeline with ANOVA selection and SMOTE. For an analysis using the study’s cross-validation and search budgets, replace `../private` with the restricted analysis path. The full run is computationally expensive.
 
 ```bash
 python python/eeg_ml_pipeline.py --help
-python python/eeg_ml_pipeline.py --subject_input ../private/data/features/subject_features.xlsx --id_col ID --label_col Group --bdi_col BDI --feature_regex "^(MSE_|CSE_)" --run_all_tasks --run_bdi_compare --outer_splits 5 --outer_repeats 20 --inner_splits 5 --n_iter 60 --n_boot 2000 --run_permutation --n_permutations 200 --perm_stats balanced_accuracy --output_dir ../private/results_entropy
+python python/eeg_ml_pipeline.py --subject_input ../private/data/features/subject_features.xlsx --id_col ID --label_col Group --bdi_col BDI --feature_regex "^(MSE_|CSE_)" --run_all_tasks --run_bdi_compare --outer_splits 5 --outer_repeats 20 --inner_splits 5 --n_iter 60 --n_boot 2000 --run_permutation --n_permutations 200 --perm_stats pooled_balanced_accuracy --output_dir ../private/results_entropy
 ```
+
+This command uses pooled participant-level balanced accuracy for the permutation test. The alias `balanced_accuracy` selects the same statistic. To test the arithmetic mean of the outer-fold balanced accuracies, use `--perm_stats mean_balanced_accuracy`. The two statistics can differ. Confirm the original statistic against the study analysis log before comparing p-values.
 
 The combined flags compare EEG alone, EEG with BDI and BDI alone for the spectrum and diagnosed comparisons. The conversion comparison uses EEG alone. Other hypotheses require explicit task and BDI settings. The seven families are RBF and linear SVM, logistic and ridge classifiers, LDA, random forest and MLP. The default search compares all features, ANOVA F ranking and logistic RFE with a 10% step. Resampling candidates are none, SMOTE and Borderline-SMOTE. The inner criterion is AUC. Pooled balanced accuracy, AUC, accuracy, sensitivity, specificity and F1 contribute equally to the composite mean rank. Ties use higher AUC and then model name.
 

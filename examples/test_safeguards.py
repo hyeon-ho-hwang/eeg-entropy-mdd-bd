@@ -21,6 +21,27 @@ class Safeguards(unittest.TestCase):
         with self.assertRaises(ValueError):
             engine._validate_features(pd.DataFrame({"SubjectID": [1, 2]}), ["SubjectID"])
 
+    def test_row_manifest_with_repeated_participants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ids = np.repeat(np.arange(18), 2)
+            data = pd.DataFrame({"ID": ids, "Group": ids % 2,
+                                 "EEG": np.random.default_rng(42).normal(size=len(ids))})
+            source = Path(tmp) / "s.csv"
+            data.to_csv(source, index=False)
+            out = Path(tmp) / "out"
+            engine.main([
+                "--input", str(source), "--output_dir", str(out), "--metric_level", "row",
+                "--outer_splits", "3", "--outer_repeats", "1", "--inner_splits", "3",
+                "--n_iter", "1", "--n_boot", "0", "--models", "SVM_RBF",
+                "--selector", "passthrough", "--sampler", "passthrough",
+                "--fig_formats", "png", "--fig_dpi", "72", "--verbose", "0",
+            ])
+            manifest = pd.read_excel(next(out.rglob("outer_split_manifest.xlsx")))
+            oof = pd.read_excel(next(out.rglob("oof_predictions_*.xlsx")), dtype={"unit_id": str})
+            test_ids = ";".join(manifest.test_unit_ids).split(";")
+            self.assertCountEqual(test_ids, oof.unit_id)
+            self.assertEqual(len(set(test_ids)), len(ids))
+
     def test_repeated_measures(self):
         groups = np.repeat(np.arange(18), [1, 2, 3] * 6)
         y = groups % 2

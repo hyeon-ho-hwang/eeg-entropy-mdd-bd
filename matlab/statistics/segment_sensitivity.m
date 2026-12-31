@@ -13,8 +13,32 @@ assert(nnz(startsWith(names,"MSE_"))==24 && nnz(startsWith(names,"CSE_"))==21, .
     'Expected 24 MSE and 21 CSE features.');
 X = T{:,names};
 assert(~any(ismissing(T.ID)) && all(isfinite(X),'all'), 'Missing ID or invalid features.');
-idx = findgroups(T.ID);
+% Bind every segment to the participant table used by ANCOVA before sampling.
+source = fullfile(root,'subject_features.xlsx');
+opts = detectImportOptions(source,'VariableNamingRule','preserve');
+opts = setvartype(opts,'ID','string');
+A = readtable(source,opts);
+subjectNames = string(A.Properties.VariableNames);
+subjectNames = subjectNames(startsWith(subjectNames,["MSE_","CSE_"]));
+assert(isequal(sort(names),sort(subjectNames)) && ...
+    all(ismember(["ID","Group","BDI"],string(A.Properties.VariableNames))) && ...
+    all(ismember(["Group","BDI"],string(T.Properties.VariableNames))), ...
+    'Entropy:SegmentAlignment','The subject and segment tables require matching features, ID, Group and BDI.');
+T.ID = strtrim(T.ID);
+A.ID = strtrim(A.ID);
+[idx,ids] = findgroups(T.ID);
+[found,position] = ismember(ids,A.ID);
+assert(all(found) && numel(ids)==height(A) && ...
+    all(~ismissing(A.ID) & strlength(A.ID)>0) && numel(unique(lower(A.ID)))==height(A), ...
+    'Entropy:SegmentAlignment','Participant IDs disagree with the ANCOVA input.');
+assert(all(T.Group==A.Group(position(idx))) && all(T.BDI==A.BDI(position(idx))), ...
+    'Entropy:SegmentAlignment','Group or BDI disagrees with the ANCOVA input.');
 rows = accumarray(idx,(1:height(T))',[],@(v){v});
+reference = A{position,names};
+overall = splitapply(@(values) median(values,1),X,idx);
+assert(all(isfinite(reference),'all') && ...
+    all(abs(overall-reference)<=1e-10*max(1,abs(reference)),'all'), ...
+    'Entropy:SegmentAlignment','Segment medians disagree with the ANCOVA input.');
 groups = cellfun(@(I) unique(T.Group(I)),rows);
 assert(all(ismember(groups,[0 1 2])),'Invalid group codes.');
 selected = false(size(names));
@@ -33,10 +57,9 @@ for k = 1:8
     bySubject = rows(eligible);
     g = groups(eligible);
     values = zeros(n,numel(names),B);
-    fullEstimate = zeros(n,numel(names));
+    fullEstimate = overall(eligible,:);
     for j = 1:n
         I = bySubject{j};
-        fullEstimate(j,:) = median(X(I,:),1);
         for b = 1:B
             values(j,:,b) = median(X(I(randperm(numel(I),k)),:),1);
         end

@@ -3245,7 +3245,8 @@ def run_stage(
                     })
                 else:
                     y_te = y[te]
-                    if g is not None and len(g) == len(y):
+                    # Row-level OOF predictions use row indices when participants repeat.
+                    if g is not None and not _is_group_aware(g):
                         test_ids = [str(x) for x in g[te]]
                     else:
                         test_ids = [str(x) for x in te]
