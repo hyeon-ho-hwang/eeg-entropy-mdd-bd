@@ -3445,7 +3445,7 @@ def run_stage(
                         method=search_cfg.method,
                         n_iter=search_cfg.n_iter,
                         n_jobs=int(rob_inner_n_jobs),
-                        random_state=int(search_cfg.random_state) + int(k),
+                        random_state=int(search_cfg.random_state),
                         error_score=search_cfg.error_score,
                     )
                     res_k = nested_cv_evaluate(
@@ -3469,7 +3469,7 @@ def run_stage(
                         metric_level=metric_level_eff,
                         group_score_agg=group_score_agg,
                         n_boot=int(n_boot),
-                        seed=int(cfg.seed) + int(k),
+                        seed=int(cfg.seed),
                     )
                     return {"run": int(k), "summary_row": row, "fold_df": fdf_k}
 

@@ -75,6 +75,35 @@ class Safeguards(unittest.TestCase):
         columns, _, _ = engine.build_candidate_cols(df, "ID", "Group", "ID", None, "drop")
         self.assertEqual(columns, ["EEG"])
 
+    def test_identical_segments_keep_scores_and_intervals_fixed(self):
+        rng = np.random.default_rng(19)
+        y = np.arange(36) % 2
+        x = rng.normal(size=(len(y), 6))
+        x[:, 0] += .65 * y
+        data = pd.DataFrame(x, columns=[f"MSE_{i}" for i in range(x.shape[1])])
+        data.insert(0, "Group", y)
+        data.insert(0, "ID", [f"S{i}" for i in range(len(y))])
+        with tempfile.TemporaryDirectory() as tmp:
+            source, out = Path(tmp) / "seg.csv", Path(tmp) / "out"
+            data.iloc[np.repeat(np.arange(len(data)), 2)].to_csv(source, index=False)
+            engine.main([
+                "--segment_input", str(source), "--output_dir", str(out),
+                "--id_col", "ID", "--label_col", "Group", "--seeds", "42",
+                "--segment_strategy", "random_sample", "--segment_k", "5",
+                "--run_segment_robustness", "--models", "SVM_RBF",
+                "--selector", "passthrough", "--sampler", "passthrough",
+                "--outer_splits", "3", "--outer_repeats", "1", "--inner_splits", "3",
+                "--n_iter", "2", "--n_boot", "100", "--fig_formats", "png",
+                "--fig_dpi", "72", "--verbose", "0",
+            ])
+            draws = pd.read_excel(next(out.rglob("picked_rows.xlsx")))
+            self.assertTrue((draws.groupby("group_id").orig_row_index.nunique() > 1).any())
+            stats = pd.read_excel(next(out.rglob("segment_robustness_summary.xlsx")))
+            self.assertEqual(len(stats), 5)
+            cols = ["pooled_auc", "pooled_balanced_accuracy", "ci_auc_low", "ci_auc_high"]
+            self.assertTrue(np.isfinite(stats[cols].to_numpy()).all())
+            self.assertTrue((stats[cols].nunique() == 1).all())
+
 
 if __name__ == "__main__":
     unittest.main()
