@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "Please cite the associated publication when referencing this software."
+title: "EEG Entropy Biomarkers and Leakage-Controlled Nested Cross-Validation for Mood Disorder Differentiation"
+type: software
+authors:
+  - family-names: Hwang
+    given-names: Hyeon-Ho
+license: MIT
+preferred-citation:
+  type: article
+  title: "Machine learning–based differentiation of major depressive disorder and bipolar disorder using entropy-derived EEG biomarkers in drug-naïve patients"
+  authors:
+    - family-names: Hwang
+      given-names: Hyeon-Ho
+    - family-names: Choi
+      given-names: Kang-Min
+    - family-names: Lee
+      given-names: Hyeon-Ah
+    - family-names: Kim
+      given-names: Sungkean
+    - family-names: Kim
+      given-names: Ji Sun
+  journal: "CNS Spectrums"
+  year: 2026
+  volume: 31
+  issue: 1
+  start: "e40"
+  doi: "10.1017/S1092852926100923"
