@@ -65,8 +65,11 @@ The combined flags compare EEG alone, EEG with BDI and BDI alone for the spectru
 
 For supplementary analyses use `--run_ablation`, `--run_shap` or `--seeds 0,1,2,3,4,5,6,7,8,9`. Use `--segment_input ../private/data/features/segment_features.xlsx --segment_strategy random_sample --segment_k 100 --run_segment_robustness` for sensitivity to segment choice. The first segment draw determines the model family unless you specify one with `--models`. To evaluate the winner from the primary subject analysis, pass its name as the only model. Across segment draws, the outer folds, search seed and bootstrap seed stay fixed. Each draw is tuned separately on its training data. When both tables are supplied, enable `--validate_subject_segment_alignment`. Use full permutations for inference. The fixed variant is approximate.
 
+The optional `--auto_test_combinations` comparison requires every family in `--combo_models` to be available and included in `--models`. With one predictor, such as BDI alone, the default comparison omits only RFE because it requires at least two predictors.
+
 ## Interpretation and safeguards
 
+- Fold and seed summaries report sample standard deviations only when at least two values are finite. Undefined values appear as blank cells in the exported workbooks.
 - Use an empty output directory per analysis and prespecified numeric predictors only. Exclude identifiers, follow-up outcomes and label-derived measures. Do not screen predictors or participants using group differences before cross-validation.
 - With the optional `--selector var`, the variance threshold is fitted after median imputation and before standardization in each training partition. Thresholds refer to the original predictor units squared. The default selector search does not include this option.
 - A participant key keeps all repeated records in the same inner and outer partitions. Imputation, scaling, selection, resampling and tuning use training data. Calibration maximizes Youden's J on inner validation scores. Incomplete candidates are discarded. Failed calibration or an entirely failed search stops the analysis.

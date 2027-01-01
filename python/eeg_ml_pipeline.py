@@ -1177,7 +1177,7 @@ def _t_based_seed_interval(values: np.ndarray, alpha: float = 0.05) -> Tuple[flo
         return float("nan"), float("nan"), float("nan"), float("nan"), 0
 
     mean_v = float(np.mean(vals))
-    sd_v = float(np.std(vals, ddof=1)) if n > 1 else 0.0
+    sd_v = float(np.std(vals, ddof=1)) if n > 1 else float("nan")
     if n < 2:
         return mean_v, sd_v, float("nan"), float("nan"), n
 
@@ -2302,14 +2302,16 @@ def build_evaluation_summary_row(
     def _mean(col: str) -> float:
         if col not in fdf.columns:
             return float("nan")
-        return float(np.nanmean(fdf[col].astype(float).values))
+        v = fdf[col].astype(float).values
+        v = v[np.isfinite(v)]
+        return float(np.mean(v)) if v.size else float("nan")
 
     def _sd(col: str) -> float:
         if col not in fdf.columns:
             return float("nan")
         v = fdf[col].astype(float).values
         v = v[np.isfinite(v)]
-        return float(np.std(v, ddof=1)) if v.size > 1 else 0.0
+        return float(np.std(v, ddof=1)) if v.size > 1 else float("nan")
 
     row: Dict[str, Any] = {}
     for k, v in identifier_fields.items():
@@ -2956,6 +2958,19 @@ def validate_primary_vs_segment_files(
     return summary
 
 
+def _resolve_combo_options(models, combo_models, combo_selectors, n_features):
+    """Validate the requested families and choose selectors for this task."""
+    requested = set(combo_models or models)
+    unavailable = sorted(requested.difference(models))
+    if unavailable:
+        raise ValueError(f"Unavailable or excluded combination models: {', '.join(unavailable)}")
+    chosen = {name: spec for name, spec in models.items() if name in requested}
+    selectors = combo_selectors or [s for s in _SELECTOR_KEYS if n_features > 1 or s != "rfe"]
+    if n_features < 2 and any(str(s).strip().lower() == "rfe" for s in selectors):
+        raise ValueError("RFE requires at least two predictors. Use passthrough for one predictor.")
+    return chosen, list(selectors)
+
+
 def auto_test_combinations(
     *,
     X: np.ndarray,
@@ -3267,10 +3282,9 @@ def run_stage(
             save_dataframe_xlsx(pd.DataFrame(man_rows), os.path.join(out_dir, "outer_split_manifest.xlsx"), index=False)
 
             if auto_test_combos_flag:
-                comb_models = models
-                if combo_models:
-                    comb_models = {k: v for k, v in models.items() if k in set(combo_models)}
-                sel_keys = combo_selectors if combo_selectors else _SELECTOR_KEYS
+                comb_models, sel_keys = _resolve_combo_options(
+                    models, combo_models, combo_selectors, len(cand_cols)
+                )
                 sam_keys = combo_samplers if combo_samplers else _SAMPLER_KEYS
 
                 auto_test_combinations(

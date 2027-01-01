@@ -12,6 +12,21 @@ import eeg_ml_pipeline as engine
 
 
 class Safeguards(unittest.TestCase):
+    def test_combination_families_must_be_available(self):
+        models = {"SVM_RBF": object(), "MLP": object()}
+        with self.assertRaisesRegex(ValueError, "NoSuchModel"):
+            engine._resolve_combo_options(models, ["SVM_RBF", "NoSuchModel"], None, 45)
+        subset, selectors = engine._resolve_combo_options(models, ["MLP"], None, 45)
+        self.assertEqual(list(subset), ["MLP"])
+        self.assertEqual(selectors, list(engine._SELECTOR_KEYS))
+
+    def test_single_predictor_combination_selectors(self):
+        models = {"SVM_RBF": object()}
+        _, selectors = engine._resolve_combo_options(models, None, None, 1)
+        self.assertEqual(selectors, [s for s in engine._SELECTOR_KEYS if s != "rfe"])
+        with self.assertRaisesRegex(ValueError, "at least two predictors"):
+            engine._resolve_combo_options(models, None, ["rfe"], 1)
+
     def test_variance_filter_uses_unscaled_training_data(self):
         from sklearn.linear_model import LogisticRegression
         from sklearn.model_selection import ParameterGrid
@@ -74,6 +89,26 @@ class Safeguards(unittest.TestCase):
                 self.assertFalse(set(groups[train[a]]) & set(groups[train[b]]))
         shuffled = engine._permute_labels_with_seed(y, groups, seed=7)
         self.assertTrue(all(len(set(shuffled[groups == i])) == 1 for i in set(groups)))
+
+    def test_sample_sd_needs_two_finite_values(self):
+        import warnings
+        res = {"y_unit": np.array([0, 1]), "oof_pred": np.array([0, 0]),
+               "oof_score": np.array([.1, .2]), "pooled_auc": 1.0}
+        for values in ([np.nan, np.nan], [0.7, np.nan], [0.7, 0.7], [0.4, 0.8]):
+            valid = np.array(values)[np.isfinite(values)]
+            expected = np.std(valid, ddof=1) if len(valid) >= 2 else np.nan
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", RuntimeWarning)
+                row = engine.build_evaluation_summary_row(
+                    identifier_fields={}, fold_df=pd.DataFrame({"precision": values}),
+                    res=res, primary_metric="roc_auc", threshold_mode="youden",
+                    metric_level="row", group_score_agg="mean", n_boot=0, seed=42,
+                )
+                seed_summary = engine._t_based_seed_interval(values)
+            np.testing.assert_allclose(row["sd_precision"], expected, equal_nan=True)
+            np.testing.assert_allclose(seed_summary[1], expected, equal_nan=True)
+            np.testing.assert_allclose(row["mean_precision"], valid.mean() if len(valid) else np.nan,
+                                       equal_nan=True)
 
     def test_calibration(self):
         y = [0, 0, 1, 1]
