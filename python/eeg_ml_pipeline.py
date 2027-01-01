@@ -965,11 +965,14 @@ def selector_spaces_from_key(key: str, seed: int, n_features: int, protected_ind
     if key == "passthrough":
         return [{"selector": ["passthrough"]}]
     if key == "var":
+        # Apply the threshold in imputed feature units, then scale selected columns.
         sel: Any = VarianceThreshold()
+        threshold_key = "selector__threshold"
         if prot is not None:
             sel = CovariateProtector(sel, prot)
-            return [{"selector": [sel], "selector__base_selector__threshold": _DEFAULT_VAR_LIST}]
-        return [{"selector": [sel], "selector__threshold": _DEFAULT_VAR_LIST}]
+            threshold_key = "selector__base_selector__threshold"
+        return [{"scaler": ["passthrough"], "selector": [sel],
+                 threshold_key: _DEFAULT_VAR_LIST, "post_selector_scaler": [StandardScaler()]}]
     if key == "corr":
         sel = CorrelationFilter()
         if prot is not None:
@@ -1380,6 +1383,7 @@ def make_pipeline_template(clf: Any) -> ImbPipeline:
         ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
         ("scaler", StandardScaler()),
         ("selector", "passthrough"),
+        ("post_selector_scaler", "passthrough"),
         ("sampler", "passthrough"),
         ("clf", clone(clf)),
     ])

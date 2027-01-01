@@ -12,6 +12,24 @@ import eeg_ml_pipeline as engine
 
 
 class Safeguards(unittest.TestCase):
+    def test_variance_filter_uses_unscaled_training_data(self):
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.model_selection import ParameterGrid
+        rng = np.random.default_rng(42)
+        X = rng.normal(size=(24, 3)) * [1, 1e-5, 0]
+        y = np.arange(len(X)) % 2
+        for protected in (None, [1]):
+            spaces = engine.selector_spaces_from_key("var", 42, 3, protected)
+            for params in ParameterGrid(spaces):
+                pipe = engine.make_pipeline_template(LogisticRegression()).set_params(**params)
+                pipe.fit(X, y)
+                selector = pipe.named_steps["selector"]
+                threshold = params.get("selector__threshold", params.get("selector__base_selector__threshold"))
+                expected = [True, threshold == 0 or protected is not None, False]
+                np.testing.assert_array_equal(selector.get_support(), expected)
+                transformed = pipe.named_steps["post_selector_scaler"].transform(selector.transform(X))
+                np.testing.assert_allclose(transformed.std(axis=0), 1.0)
+
     def test_headers_and_identifiers(self):
         with tempfile.TemporaryDirectory() as root:
             source = Path(root) / "fixture.csv"
